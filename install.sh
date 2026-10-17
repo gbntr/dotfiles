@@ -1,139 +1,100 @@
-#!/bin/bash
-
-# Encerra o script se houver erro crítico
+#!/usr/bin/env bash
+# Bootstrap pós-instalação do CachyOS (Hyprland + MacShell). Idempotente.
 set -e
 
-# --- 0. TRAVA DE SEGURANÇA ---
-if [ "$EUID" -eq 0 ]; then
-    echo "ERRO: Por favor, não rode este script como root (sudo ./install.sh)."
-    echo "O makepkg e o yay bloqueiam compilações como root por segurança."
-    echo "Rode apenas: ./install.sh"
-    exit 1
-fi
+DOTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MACSHELL_DIR="$HOME/github/MacShell"
+MACSHELL_REPO="https://github.com/0-ss/MacShell"
 
-# --- 1. DEFINIÇÃO DAS DEPENDÊNCIAS ---
+# 1. Validar Arch/CachyOS
+echo "==> [1/7] Validando sistema..."
+if [ ! -f /etc/os-release ]; then echo "ERRO: /etc/os-release ausente" >&2; exit 1; fi
+# shellcheck disable=SC1091
+. /etc/os-release
+case "${ID:-} ${ID_LIKE:-}" in
+    *cachyos*|*arch*) echo "    Sistema: ${PRETTY_NAME:-$ID}" ;;
+    *) echo "ERRO: sistema não é Arch/CachyOS (ID=$ID)" >&2; exit 1 ;;
+esac
 
-# Áudio (Pipewire completo + EasyEffects da sua config)
-AUDIO_DEPS="pipewire pipewire-pulse wireplumber pipewire-alsa pipewire-jack easyeffects"
-
-# Sistema de Arquivos, Montagem e Lixeira (Para o Nautilus que está no seu bind Mod+E)
-FS_DEPS="gvfs udisks2 nautilus nautilus-share ffmpegthumbnailer ntfs-3g"
-
-# Autenticação e Integração Wayland
-CORE_DEPS="polkit-gnome xdg-desktop-portal-gtk xdg-desktop-portal-gnome gnome-keyring"
-
-# Aparência e Fontes Essenciais
-FONT_DEPS="ttf-jetbrains-mono-nerd noto-fonts-emoji noto-fonts-cjk ttf-liberation"
-
-# Kit Wayland + Niri + Ferramentas do seu config.kdl
-# Inclui Kitty, utilitários de print (grim, slurp, satty), lockscreen, brilho, clipboard e fallback
-WAYLAND_DEPS="niri-git xorg-xwayland xwayland-satellite wl-clipboard kitty jq brightnessctl grim slurp satty swaylock-effects-git rofi-wayland greetd dms-shell matugen"
-
-# --- 2. PREPARAÇÃO DO SISTEMA ---
-
-echo "=== Dotfiles Auto-Setup ==="
-echo "Qual gerenciador de pacotes usar?"
-echo "1) Pacman + Yay (Arch/EndeavourOS) - Recomendado"
-echo "2) Apenas Stow (Fallback/Outra distro)"
-
-read -r -p "Opção: " choice
-
-if [ "$choice" == "1" ]; then
-    echo ">>> Solicitando privilégios sudo para instalação base..."
-    sudo -v # Pede a senha do sudo agora e mantém ativa
-
-    echo ">>> Atualizando sistema..."
-    sudo pacman -Syu --noconfirm
-    
-    echo ">>> Garantindo ferramentas base (Git, Stow, Base-devel)..."
-    sudo pacman -S --needed --noconfirm git stow base-devel
-
-    # Instalação do Yay (se não existir)
-    if ! command -v yay &> /dev/null; then
-        echo ">>> Yay não encontrado. Compilando do AUR..."
-        git clone https://aur.archlinux.org/yay.git /tmp/yay
-        cd /tmp/yay
-        makepkg -si --noconfirm
-        cd -
-        rm -rf /tmp/yay
-    fi
-
-    echo ">>> Instalando dependências de sistema (Áudio, FS, Polkit, Wayland e Fontes)..."
-    yay -S --needed --noconfirm $AUDIO_DEPS $FS_DEPS $CORE_DEPS $FONT_DEPS $WAYLAND_DEPS greetd-dms-greeter-git
-
-    echo ">>> Tentando instalar Noctalia (Launcher Principal)..."
-    if yay -S --needed --noconfirm noctalia-shell; then
-        echo "✓ Noctalia instalado com sucesso."
-    else
-        echo "⚠️ Aviso: Falha ao instalar noctalia-shell. O sistema utilizará o rofi-wayland como fallback."
-    fi
-
-elif [ "$choice" == "2" ]; then
-    echo ">>> Modo Fallback selecionado. Pulando instalação de dependências de sistema."
-    if ! command -v stow &> /dev/null; then
-        echo "ERRO: GNU Stow não está instalado. Instale-o manualmente e rode novamente."
-        exit 1
-    fi
+# 2. Espelhos
+echo "==> [2/7] Otimizando espelhos (cachyos-rate-mirrors)..."
+if command -v cachyos-rate-mirrors >/dev/null 2>&1; then
+    sudo cachyos-rate-mirrors
 else
-    echo "Opção inválida."
-    exit 1
+    echo "    cachyos-rate-mirrors indisponível; pulando."
 fi
 
-# --- 3. INSTALAÇÃO DE APPS E APLICAÇÃO DOS DOTFILES (STOW) ---
+# 3. Pacotes
+echo "==> [3/7] Instalando pacotes via pacman..."
+sudo pacman -Syu --noconfirm
+PKGS=(
+    # Ferramentas base e terminal
+    git zsh neovim ripgrep fd fzf brightnessctl lsd zoxide helix
+    kitty nautilus qt6ct polkit-kde-agent
+    ttf-jetbrains-mono-nerd inter-font noto-fonts-emoji
 
-DOTFILES_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-cd "$DOTFILES_DIR"
-FOLDERS=$(ls -d */ | cut -f1 -d'/' | grep -vE "^(\.git|scripts)$")
+    # Hyprland (0.55+ com suporte a Lua) e portais Wayland
+    hyprland xdg-desktop-portal-hyprland hyprlock hypridle hyprsunset hyprpicker hyprshutdown
 
-echo ""
-echo ">>> Iniciando configuração dos pacotes e links (Stow)..."
+    # MacShell / Quickshell runtime e bibliotecas Qt6
+    quickshell qt6-declarative qt6-wayland qt6-svg qt6-shadertools
 
-for app in $FOLDERS; do
-    echo "--- Processando: $app ---"
-    
-    if [ "$choice" == "1" ]; then
-        if ! pacman -Qi "$app" &> /dev/null && ! yay -Qi "$app" &> /dev/null; then
-            read -r -p "O pacote '$app' não parece instalado. Deseja instalar via yay? [s/n] " install_yn
-            if [[ "$install_yn" =~ ^[Ss]$ ]]; then
-                PKG_NAME="$app"
-                case "$app" in
-                    niri) PKG_NAME="niri-git" ;;
-                    zen)  PKG_NAME="zen-browser-bin" ;;
-                esac
-                
-                yay -S --needed --noconfirm "$PKG_NAME" || echo "⚠️ Aviso: Falha ao compilar/instalar $PKG_NAME. Pulando a instalação, mas mantendo o link dos dotfiles."
-            fi
-        else
-            echo "✓ Pacote '$app' (ou similar) já detectado no sistema."
-        fi
-    fi
+    # Áudio, vídeo, rede, energia e utilitários de shell
+    pipewire wireplumber libnotify awww grim slurp jq cliphist playerctl
+    power-profiles-daemon inotify-tools bluez-utils networkmanager wf-recorder
 
-    echo "Aplicando configurações do Stow para: $app..."
-    stow -D "$app" 2>/dev/null || true 
-    stow -R -t "$HOME" "$app"
+    # Plugins do Zsh
+    zsh-autosuggestions zsh-syntax-highlighting
+)
+FAILED=()
+if ! sudo pacman -S --needed --noconfirm "${PKGS[@]}"; then
+    echo "    Instalação em lote falhou; tentando pacote a pacote..."
+    for p in "${PKGS[@]}"; do
+        sudo pacman -S --needed --noconfirm "$p" || FAILED+=("$p")
+    done
+fi
+[ ${#FAILED[@]} -eq 0 ] || echo "    AVISO: alguns pacotes não foram instalados diretamente via pacman: ${FAILED[*]}"
+
+# 4. MacShell
+echo "==> [4/7] Verificando MacShell..."
+if [ -d "$MACSHELL_DIR/.git" ]; then
+    echo "    MacShell já clonado em $MACSHELL_DIR"
+else
+    mkdir -p "$(dirname "$MACSHELL_DIR")"
+    git clone "$MACSHELL_REPO" "$MACSHELL_DIR"
+fi
+# O instalador do MacShell verifica/instala dependências extras se faltar algo.
+# --no-autostart: a inicialização já é gerenciada por ~/.config/hypr/autostart.lua
+( cd "$MACSHELL_DIR" && bash install.sh -y --no-autostart )
+
+# 5. Copiar configurações
+echo "==> [5/7] Copiando configurações..."
+mkdir -p ~/.config
+cp -r "$DOTS_DIR"/.config/* ~/.config/
+[ -f ~/.zshrc ] && [ ! -f ~/.zshrc.pre-dots ] && cp ~/.zshrc ~/.zshrc.pre-dots
+cp "$DOTS_DIR/.zshrc" ~/.zshrc
+chmod +x ~/.config/hypr/scripts/*.sh 2>/dev/null || true
+
+# Oh My Zsh + plugins usados pelo .zshrc (idempotente)
+if [ ! -d "$HOME/.oh-my-zsh" ]; then
+    echo "    Instalando Oh My Zsh..."
+    RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+fi
+ZSH_CUSTOM_DIR="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
+mkdir -p "$ZSH_CUSTOM_DIR/plugins"
+for plug in zsh-autosuggestions zsh-syntax-highlighting; do
+    [ -d "$ZSH_CUSTOM_DIR/plugins/$plug" ] || git clone --depth 1 "https://github.com/zsh-users/$plug" "$ZSH_CUSTOM_DIR/plugins/$plug"
 done
 
-# --- 4. ATIVAÇÃO DE SERVIÇOS (SYSTEMD) ---
-
-if [ "$choice" == "1" ]; then
-    echo ""
-    echo ">>> Ativando serviços do sistema..."
-
-    systemctl --user enable --now pipewire pipewire-pulse wireplumber
-    
-    if pacman -Qi noctalia-shell &> /dev/null || yay -Qi noctalia-shell &> /dev/null; then
-        echo "Ativando Noctalia Shell via systemd..."
-        systemctl --user enable --now noctalia-shell.service 2>/dev/null || echo "Aviso: Não foi possível ativar noctalia-shell via systemd automaticamente."
-    fi
-
-    # Configuração do Greeter DMS
-    if command -v dms &> /dev/null; then
-        echo ">>> Configurando Greeter DMS..."
-        sudo systemctl disable ly.service 2>/dev/null || true
-        sudo dms greeter enable 2>/dev/null || echo "Aviso: Falha ao ativar o greeter dms. Verifique se greetd-dms-greeter-git está instalado."
-        dms greeter sync 2>/dev/null || true
-    fi
+# 6. Zen
+echo "==> [6/9] Restaurando perfil do Zen Browser..."
+if [ -f "$DOTS_DIR/tools/zen/zen_profile_backup.tar.gz" ]; then
+    "$DOTS_DIR/tools/zen/restore_zen.sh" || echo "    AVISO: restauração do Zen falhou (instale o Zen e rode tools/zen/restore_zen.sh)"
 fi
 
-echo ""
-echo "✅ Setup concluído! O seu ambiente Niri + Wayland está pronto. É altamente recomendado reiniciar o sistema agora."
+# 7. Shell padrão
+echo "==> [7/9] Definindo Zsh como shell..."
+ZSH_BIN="$(command -v zsh)"
+if [ "$SHELL" != "$ZSH_BIN" ]; then chsh -s "$ZSH_BIN"; else echo "    Zsh já é o shell padrão."; fi
+
+echo "==> Concluído. Reinicie a sessão e escolha Hyprland no gerenciador de login."
