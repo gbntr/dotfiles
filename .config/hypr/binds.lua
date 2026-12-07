@@ -42,9 +42,10 @@ hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd(
     "command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch exit"))
 
 -- Janelas
+local window_state = require("window_state")
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-hl.bind(mainMod .. " + A", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + A", window_state.toggle_float)
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + T", hl.dsp.layout("togglesplit"))
 hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
@@ -96,7 +97,7 @@ hl.bind(mainMod .. " + R", resize_scrolling_window)
 
 -- Garantir que os navegadores fiquem sempre com coluna 100 (1.0) quando não alterados manualmente
 local function ensure_browser_fullwidth(win)
-    if not is_browser_window(win) then return end
+    if not win or win.floating or not is_browser_window(win) then return end
     local id = tostring(win.address or win.pid or "active")
     if not manually_resized[id] then
         win_size_idx[id] = 4
