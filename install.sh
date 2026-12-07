@@ -1,23 +1,26 @@
 #!/usr/bin/env bash
-# Bootstrap pós-instalação do CachyOS (Hyprland + MacShell). Idempotente.
+# Bootstrap pós-instalação EXCLUSIVO para CachyOS/Arch (Hyprland Lua + Noctalia Shell).
+# NÃO execute no Bazzite / Fedora Atomic — consulte BAZZITE.md para cópia seletiva.
 set -e
 
 DOTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MACSHELL_DIR="$HOME/github/MacShell"
-MACSHELL_REPO="https://github.com/0-ss/MacShell"
 
 # 1. Validar Arch/CachyOS
-echo "==> [1/7] Validando sistema..."
+echo "==> [1/6] Validando sistema..."
 if [ ! -f /etc/os-release ]; then echo "ERRO: /etc/os-release ausente" >&2; exit 1; fi
 # shellcheck disable=SC1091
 . /etc/os-release
 case "${ID:-} ${ID_LIKE:-}" in
     *cachyos*|*arch*) echo "    Sistema: ${PRETTY_NAME:-$ID}" ;;
-    *) echo "ERRO: sistema não é Arch/CachyOS (ID=$ID)" >&2; exit 1 ;;
+    *)
+        echo "ERRO: este install.sh é exclusivo para Arch/CachyOS (ID=${ID:-desconhecido})." >&2
+        echo "      Se você está no Bazzite / Fedora Atomic, NÃO rode este script: leia BAZZITE.md para copiar apenas o que precisa." >&2
+        exit 1
+        ;;
 esac
 
 # 2. Espelhos
-echo "==> [2/7] Otimizando espelhos (cachyos-rate-mirrors)..."
+echo "==> [2/6] Otimizando espelhos (cachyos-rate-mirrors)..."
 if command -v cachyos-rate-mirrors >/dev/null 2>&1; then
     sudo cachyos-rate-mirrors
 else
@@ -25,22 +28,19 @@ else
 fi
 
 # 3. Pacotes
-echo "==> [3/7] Instalando pacotes via pacman..."
+echo "==> [3/6] Instalando pacotes via pacman..."
 sudo pacman -Syu --noconfirm
 PKGS=(
-    # Ferramentas base e terminal
-    git zsh neovim ripgrep fd fzf brightnessctl lsd zoxide helix
-    kitty nautilus qt6ct polkit-kde-agent
+    # Ferramentas base e terminais
+    git zsh neovim ripgrep fd fzf brightnessctl lsd zoxide helix btop
+    kitty alacritty nautilus qt5ct qt6ct adw-gtk-theme polkit-kde-agent
     ttf-jetbrains-mono-nerd inter-font noto-fonts-emoji
 
     # Hyprland (0.55+ com suporte a Lua) e portais Wayland
     hyprland xdg-desktop-portal-hyprland hyprlock hypridle hyprsunset hyprpicker hyprshutdown
 
-    # MacShell / Quickshell runtime e bibliotecas Qt6
-    quickshell qt6-declarative qt6-wayland qt6-svg qt6-shadertools
-
-    # Áudio, vídeo, rede, energia e utilitários de shell
-    pipewire wireplumber libnotify awww grim slurp jq cliphist playerctl
+    # Noctalia Shell (v5) e dependências de sessão
+    noctalia pipewire wireplumber libnotify grim slurp jq cliphist playerctl
     power-profiles-daemon inotify-tools bluez-utils networkmanager wf-recorder
 
     # Plugins do Zsh
@@ -55,20 +55,8 @@ if ! sudo pacman -S --needed --noconfirm "${PKGS[@]}"; then
 fi
 [ ${#FAILED[@]} -eq 0 ] || echo "    AVISO: alguns pacotes não foram instalados diretamente via pacman: ${FAILED[*]}"
 
-# 4. MacShell
-echo "==> [4/7] Verificando MacShell..."
-if [ -d "$MACSHELL_DIR/.git" ]; then
-    echo "    MacShell já clonado em $MACSHELL_DIR"
-else
-    mkdir -p "$(dirname "$MACSHELL_DIR")"
-    git clone "$MACSHELL_REPO" "$MACSHELL_DIR"
-fi
-# O instalador do MacShell verifica/instala dependências extras se faltar algo.
-# --no-autostart: a inicialização já é gerenciada por ~/.config/hypr/autostart.lua
-( cd "$MACSHELL_DIR" && bash install.sh -y --no-autostart )
-
-# 5. Copiar configurações
-echo "==> [5/7] Copiando configurações..."
+# 4. Copiar configurações
+echo "==> [4/6] Copiando configurações..."
 mkdir -p ~/.config
 cp -r "$DOTS_DIR"/.config/* ~/.config/
 [ -f ~/.zshrc ] && [ ! -f ~/.zshrc.pre-dots ] && cp ~/.zshrc ~/.zshrc.pre-dots
@@ -86,14 +74,14 @@ for plug in zsh-autosuggestions zsh-syntax-highlighting; do
     [ -d "$ZSH_CUSTOM_DIR/plugins/$plug" ] || git clone --depth 1 "https://github.com/zsh-users/$plug" "$ZSH_CUSTOM_DIR/plugins/$plug"
 done
 
-# 6. Zen
-echo "==> [6/9] Restaurando perfil do Zen Browser..."
+# 5. Zen Browser (opcional)
+echo "==> [5/6] Restaurando perfil do Zen Browser (se existir)..."
 if [ -f "$DOTS_DIR/tools/zen/zen_profile_backup.tar.gz" ]; then
     "$DOTS_DIR/tools/zen/restore_zen.sh" || echo "    AVISO: restauração do Zen falhou (instale o Zen e rode tools/zen/restore_zen.sh)"
 fi
 
-# 7. Shell padrão
-echo "==> [7/9] Definindo Zsh como shell..."
+# 6. Shell padrão
+echo "==> [6/6] Definindo Zsh como shell padrão..."
 ZSH_BIN="$(command -v zsh)"
 if [ "$SHELL" != "$ZSH_BIN" ]; then chsh -s "$ZSH_BIN"; else echo "    Zsh já é o shell padrão."; fi
 

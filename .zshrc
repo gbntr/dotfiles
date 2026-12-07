@@ -1,8 +1,8 @@
 # PATH
 export PATH="$HOME/bin:$HOME/.opencode/bin:$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.juliaup/bin:$HOME/.spicetify:$PATH"
 
-export EDITOR="hx"
-export VISUAL="hx"
+export EDITOR="code --wait"
+export VISUAL="code --wait"
 
 # Oh My Zsh
 export ZSH="$HOME/.oh-my-zsh"
@@ -46,6 +46,7 @@ alias tzchi="sudo timedatectl set-timezone America/Chicago && echo 'Timezone: US
 
 
 alias ffw="fastfetch --logo windows"
+alias hyprpm="/usr/bin/hyprpm"
 
 # Aliases do ecossistema CachyOS/Arch
 [[ -f ~/.config/zsh/arch_aliases.zsh ]] && source ~/.config/zsh/arch_aliases.zsh
@@ -65,9 +66,7 @@ alias cursor-x11='cursor --ozone-platform=x11 --no-sandbox'
 
 
 # Added by Antigravity CLI installer
-export PATH="/home/gbntr/.local/bin:$PATH"
 export PATH="$HOME/go/bin:$PATH"
-export PATH="$HOME/.local/lib/npm/bin:$PATH"
 export PATH="$HOME/.local/lib/npm/bin:$PATH"
 export PATH="$PATH:$HOME/.dotnet/tools"
 
@@ -88,4 +87,10 @@ csinit() {
 alias csr='dotnet run'
 alias csb='dotnet build'
 alias csclean='dotnet clean'
+
+# Docker Control (Subir e Descer rapidamente)
+alias dockup='sudo systemctl start docker.service docker.socket && echo "🐳 Docker iniciado!"'
+alias dockdown='docker stop $(docker ps -q) 2>/dev/null; sudo systemctl stop docker.service docker.socket && echo "🛑 Docker parado!"'
+alias dockstatus='systemctl is-active docker.service'
+
 

@@ -1,14 +1,14 @@
 -- Aparência: layouts, gaps, bordas, blur, sombras e animações
--- O blur precisa estar ligado para o "Normal Blur" / Liquid Glass do MacShell.
+-- O blur precisa estar ligado para o Noctalia Shell / HyprGlass.
 
 hl.config({
     general = {
-        gaps_in     = 5,
+        gaps_in     = 6,
         gaps_out    = 10,
-        border_size = 2,
+        border_size = 1,
         col = {
-            active_border   = { colors = { "rgba(89b4faee)", "rgba(cba6f7ee)" }, angle = 45 },
-            inactive_border = "rgba(45475a99)",
+            active_border   = "rgba(ffffff33)",
+            inactive_border = "rgba(ffffff0f)",
         },
         resize_on_border = true,
         allow_tearing    = false,
@@ -16,19 +16,19 @@ hl.config({
     },
 
     decoration = {
-        rounding         = 16,
+        rounding         = 12,
         rounding_power   = 2,
-        active_opacity   = 0.92,
-        inactive_opacity = 0.85,
+        active_opacity   = 1.0,
+        inactive_opacity = 1.0,
 
         blur = {
             enabled           = true,
-            size              = 8,
-            passes            = 3,
+            size              = 6,
+            passes            = 2,
             noise             = 0.015,
-            contrast          = 0.86,
+            contrast          = 0.90,
             brightness        = 1.0,
-            vibrancy          = 0.17,
+            vibrancy          = 0.20,
             new_optimizations = true,
         },
 
@@ -48,15 +48,16 @@ hl.config({
         new_status = "master",
     },
 
+    scrolling = {
+        column_width = 0.5,
+        explicit_column_widths = "0.22, 0.5, 0.78, 1.0",
+        fullscreen_on_one_column = true,
+    },
+
     animations = {
         enabled = true,
     },
 })
-
--- Layout por workspace: scrolling nos 3 primeiros (como o "scroller" do Mango)
-hl.workspace_rule({ workspace = "1", layout = "scrolling" })
-hl.workspace_rule({ workspace = "2", layout = "scrolling" })
-hl.workspace_rule({ workspace = "3", layout = "scrolling" })
 
 -- Curvas e animações (base: padrão oficial + curvas suaves do Mango)
 hl.curve("easeOutQuint",   { type = "bezier", points = { {0.23, 1},    {0.32, 1} } })

@@ -1,6 +1,10 @@
-# Dotfiles: CachyOS + Hyprland (Lua) + MacShell
+# Dotfiles: Hyprland (Lua 0.55+) + Noctalia Shell (v5)
 
-Configuração pessoal para **CachyOS** com **Hyprland** (arquitetura nativa em Lua, Hyprland 0.55+) e o shell visual **MacShell** (Liquid Glass estilo macOS Tahoe). A sincronização é feita exclusivamente por scripts de cópia explícita (`cp -r`), sem GNU Stow, Chezmoi, Yadm ou daemons em background.
+Configurações pessoais de **CachyOS** com **Hyprland** (arquitetura modular em Lua) e **Noctalia Shell** (v5), organizadas de forma limpa para poderem ser usadas também como **base seletiva** em outras distribuições.
+
+> **Está no Bazzite (ou outra distro que não seja Arch/CachyOS)?**
+> **NÃO copie tudo** e **NÃO rode** `./install.sh` nem `./apply_to_system.sh`.
+> Siga o passo a passo de cópia seletiva e adaptação em **[`BAZZITE.md`](BAZZITE.md)**.
 
 ---
 
@@ -8,180 +12,153 @@ Configuração pessoal para **CachyOS** com **Hyprland** (arquitetura nativa em 
 
 | Componente | Descrição |
 |---|---|
-| **CachyOS** (x86-64) | Base Arch com kernels otimizados (`linux-cachyos`), repositórios x86-64-v3/v4 e `cachyos-rate-mirrors` |
-| **Hyprland (Lua)** | Configuração 100% modular em Lua (`hyprland.lua`), padrão do Hyprland 0.55+. Elimina a sintaxe legada e integra-se diretamente com o runtime do MacShell (`hl.config`, `hl.dsp`, `hl.bind`, `hl.layer_rule`) |
-| **MacShell** | Menu bar + Dock estilo macOS Tahoe com Liquid Glass ([0-ss/MacShell](https://github.com/0-ss/MacShell)). Integra barra, dock, central de controle, notificações, Spotlight, seletor de emojis, histórico de clipboard e tela de bloqueio (**MacLock**) |
-| **Neovim** | Configuração moderna em Lua (`lazy.nvim`) em `.config/nvim/` |
-| **Zsh** | Oh My Zsh, `.zshrc` saneado sem referências ao Fedora e com aliases CachyOS/Arch em `.config/zsh/arch_aliases.zsh` |
-| **Zen Browser** | Rotinas completas de backup e restauração de perfil em `tools/zen/` |
+| **Hyprland (Lua)** | Configuração modular em Lua (`hyprland.lua`, Hyprland 0.55+). Inclui workspaces por monitor, layout híbrido `scrolling` + `dwindle`, regras de janela e blur/Liquid Glass. |
+| **Noctalia Shell (v5)** | Shell Wayland nativo ([noctalia-dev/noctalia](https://github.com/noctalia-dev/noctalia)) com barra, launcher, central de controle, notificações, clipboard, emoji, lockscreen e geração automática de temas para apps. |
+| **Terminais e CLI** | `kitty` (principal, com transparência + tema Noctalia), `alacritty` e `btop` já integrados aos temas do Noctalia. |
+| **GTK / Qt / Wayland** | Configurações de `gtk-3.0`, `gtk-4.0` (com transparência sutil no Nautilus), `qt5ct`, `qt6ct`, `electron-flags.conf` e `code-flags.conf`. |
+| **Neovim** | Configuração em Lua (`lazy.nvim`) em `.config/nvim/`. |
+| **Zsh (CachyOS/Arch)** | `.zshrc` e `.config/zsh/arch_aliases.zsh` (uso pessoal do autor no CachyOS). |
 
-### Estrutura da Árvore
+---
+
+## 2. O que usar como base vs. O que é específico do CachyOS
+
+| Caminho | Uso recomendado para terceiros |
+|---|---|
+| `.config/hypr/` | **Base principal** — copiar e adaptar monitores (`hyprland.lua`), teclado/mouse (`input.lua`) e apps padrão (`binds.lua`). Não inclui binários `.so` de plugins. |
+| `.config/noctalia/config.toml` | **Base principal** — config limpa do Noctalia (sem plugins locais pessoais). |
+| `.config/kitty/`, `.config/alacritty/`, `.config/btop/` | **Copiar se usar os apps** — já integrados ao tema gerado pelo Noctalia. |
+| `.config/gtk-3.0/`, `.config/gtk-4.0/`, `.config/qt5ct/`, `.config/qt6ct/` | **Opcional / recomendado** — visual consistente entre GTK, Qt e Noctalia. |
+| `.config/electron-flags.conf`, `.config/code-flags.conf` | **Opcional** — ativa Wayland nativo no Electron / VS Code. |
+| `.config/nvim/` | **Opcional** — setup completo do Neovim (sem `lazy-lock.json`). |
+| `.zshrc`, `.config/zsh/arch_aliases.zsh` | **Específico do autor / CachyOS** — usa `pacman`, `yay`/`paru`, `cachyos-rate-mirrors` e aliases pessoais. |
+| `install.sh`, `apply_to_system.sh`, `push_to_dots.sh` | **Específico do autor / CachyOS** — scripts de automação da máquina principal. |
+| `.config/hypr/scripts/install-pacman-hook.sh` | **Exclusivo de Arch/CachyOS** — instala hook no `pacman` para recompilar plugins do Hyprland. |
+| `tools/zen/`, `AUDIT_GIT.md` | **Pessoal do autor** — backup do Zen Browser e auditoria local de repositórios. |
+
+---
+
+## 3. Estrutura do Repositório
 
 ```text
 dotfiles/
 ├── .config/
 │   ├── hypr/
-│   │   ├── hyprland.lua             # Entrada principal (require de módulos)
-│   │   ├── input.lua                # Teclado (us/br), touchpad e gestos de 3/4 dedos
-│   │   ├── look.lua                 # Layouts (scrolling/dwindle), blur, bordas e animações
-│   │   ├── rules.lua                # Regras de janela e layer rules com blur pro MacShell
-│   │   ├── binds.lua                # Atalhos do sistema e integrações com o MacShell/MacLock
-│   │   ├── autostart.lua            # Inicialização de sessão, polkit, clipboard e MacShell
+│   │   ├── hyprland.lua              # Entrada principal: monitores, env, workspaces, carregamento de módulos/plugins
+│   │   ├── input.lua                 # Teclado (us/br), touchpad, dispositivos e gestos de 3/4 dedos
+│   │   ├── look.lua                  # Layouts (dwindle/scrolling), gaps, bordas, blur, sombras e animações
+│   │   ├── rules.lua                 # Regras de janela, opacidade sólida/glass e layer rules do Noctalia
+│   │   ├── binds.lua                 # Atalhos do sistema, resize scrolling e integração com `noctalia msg`
+│   │   ├── autostart.lua             # Polkit, histórico de clipboard (cliphist) e Noctalia Shell
+│   │   ├── hyprglass.lua             # Config opcional do plugin HyprGlass (Liquid Glass)
+│   │   ├── hyprspace.lua             # Config opcional do plugin Hyprspace (Overview)
+│   │   ├── noctalia.lua              # Paleta gerada pelo Noctalia para bordas do Hyprland
+│   │   ├── xdph.conf                 # xdg-desktop-portal-hyprland (screencopy)
 │   │   └── scripts/
-│   │       └── start_macshell.sh    # Supervisor de execução idempotente do MacShell
-│   ├── nvim/                        # Árvore limpa do Neovim
-│   └── zsh/
-│       └── arch_aliases.zsh         # Aliases pacman/paru/yay/cachyos
-├── tools/
-│   └── zen/
-│       ├── backup_zen.sh            # Backup seguro do perfil Zen
-│       ├── restore_zen.sh           # Restauração automática no CachyOS
-│       └── zen_profile_backup.tar.gz# Tarball do perfil
-├── .zshrc                           # Shell configuration principal
-├── install.sh                       # Bootstrap e pós-instalação no CachyOS
-├── push_to_dots.sh                  # Sistema -> Repositório
-├── apply_to_system.sh               # Repositório -> Sistema
-├── AUDIT_GIT.md                     # Relatório de auditoria passiva em ~/github
+│   │       ├── rebuild-hypr-plugins.sh # Script opcional para compilar HyprGlass/Hyprspace
+│   │       └── install-pacman-hook.sh  # Hook de pacman (exclusivo Arch/CachyOS)
+│   ├── noctalia/
+│   │   └── config.toml               # Configuração principal do Noctalia Shell v5
+│   ├── kitty/                        # kitty.conf + themes/noctalia.conf
+│   ├── alacritty/                    # alacritty.toml + themes/noctalia.toml
+│   ├── btop/                         # btop.conf + themes/noctalia.theme
+│   ├── gtk-3.0/ & gtk-4.0/           # settings.ini + CSS do Noctalia (sem bookmarks pessoais)
+│   ├── qt5ct/ & qt6ct/               # Esquema de cores Noctalia para Qt
+│   ├── nvim/                         # Configuração Neovim (lazy.nvim)
+│   ├── zsh/arch_aliases.zsh          # Aliases pacman/paru/yay/cachyos
+│   ├── electron-flags.conf           # Flags Wayland para apps Electron
+│   └── code-flags.conf               # Flags Wayland para VS Code
+├── tools/zen/                        # Backup/restore pessoal do Zen Browser
+├── BAZZITE.md                        # Guia de adaptação e cópia seletiva para Bazzite
+├── AUDIT_GIT.md                      # Auditoria local de repositórios (referência pessoal)
+├── .zshrc                            # Configuração principal do Zsh
+├── install.sh                        # Bootstrap automatizado (exclusivo CachyOS/Arch)
+├── push_to_dots.sh                   # Sistema -> Repositório (autor)
+├── apply_to_system.sh                # Repositório -> Sistema (autor)
 └── README.md
 ```
 
-### Arquitetura Hyprland Lua + MacShell
+---
 
-O **MacShell** utiliza internamente o dispatcher em Lua do Hyprland (`hyprctl dispatch 'hl.dsp.*'` e `hyprctl eval 'hl.config(...)'`). Por isso, a configuração em `hyprland.lua` é o formato ideal e 100% compatível:
+## 4. Atalhos Principais (`binds.lua`)
 
-- **Layer Rules com Blur:** Configuradas em `rules.lua` para os namespaces `macdock`, `macspot`, `macbarbg` e `macshot`.
-- **Notificações:** O MacShell assume a propriedade do serviço D-Bus `org.freedesktop.Notifications`. O script `start_macshell.sh` garante que daemons concorrentes (`dunst`, `mako`, `swaync`, `waybar`) não conflitem.
-- **Atalhos MacShell:**
-  - `SUPER + Espaço` ou `SUPER + D`: Abre o Spotlight / launcher.
-  - `SUPER + V`: Histórico de clipboard visual.
-  - `SUPER + .`: Seletor de emojis.
-  - `ALT + Tab` / `ALT + SHIFT + Tab`: Switcher de janelas estilo macOS com visualização em tempo real.
-  - `CTRL + ALT + W`: Seletor de papéis de parede.
-  - `SUPER + S`: Captura de área (Screenshot).
-  - `SUPER + ALT + L`: Bloqueio de sessão via **MacLock** com Liquid Glass (`lock-via-ipc.sh`).
-  - `SUPER + ALT + K`: Bloqueia e suspende o sistema.
-  - `SUPER + SHIFT + Espaço`: Alterna o layout de teclado (`us` <-> `br`).
+### Aplicativos e Noctalia Shell
+
+| Atalho | Ação |
+|---|---|
+| `SUPER + Return` | Abre o terminal (`kitty`) |
+| `SUPER + B` | Abre o navegador (`zen-browser` / `zen` / Flatpak) |
+| `SUPER + E` | Abre o gerenciador de arquivos (`nautilus --new-window`) |
+| `SUPER + D` | Launcher do Noctalia (`noctalia msg panel-toggle launcher`) |
+| `SUPER + ALT + D` | Alterna o Dock do Noctalia |
+| `SUPER + C` | Central de controle do Noctalia |
+| `SUPER + ,` | Configurações do Noctalia |
+| `SUPER + V` | Histórico de clipboard (`/clip`) |
+| `SUPER + .` | Seletor de emojis (`/emo`) |
+| `ALT + Tab` / `ALT + SHIFT + Tab` | Window switcher do Noctalia |
+| `SUPER + W` | Seletor de wallpaper (`panel-toggle wallpaper`) |
+| `CTRL + ALT + W` | Wallpaper aleatório |
+| `SUPER + /` | Visualizador de atalhos (`hyprbinds --gui`) |
+| `SUPER + Space` / `SUPER + SHIFT + Space` | Alterna layout do teclado (`us` <-> `br`) |
+
+### Captura de Tela e Sessão
+
+| Atalho | Ação |
+|---|---|
+| `SUPER + S` / `Print` | Screenshot de região |
+| `SUPER + CTRL + S` / `CTRL + Print` | Screenshot tela inteira |
+| `SUPER + SHIFT + S` | Screenshot com anotação |
+| `SUPER + Escape` | Bloquear tela (`noctalia msg session lock`) |
+| `SUPER + ALT + K` | Bloquear e suspender |
+| `SUPER + SHIFT + E` | Encerrar sessão Hyprland |
+
+### Janelas, Workspaces e Layout Scrolling
+
+| Atalho | Ação |
+|---|---|
+| `SUPER + Q` | Fechar janela |
+| `SUPER + F` | Tela cheia |
+| `SUPER + A` | Alternar flutuante |
+| `SUPER + P` | Alternar pseudotiling |
+| `SUPER + R` | Ciclar largura da coluna no layout `scrolling` (`0.22`, `0.50`, `0.78`, `1.0`) |
+| `SUPER + Setas` ou `SUPER + H/J/K/L` | Mover foco |
+| `SUPER + SHIFT + Setas/HJKL` | Mover janela |
+| `SUPER + 1..5` | Ir para workspace 1..5 do monitor ativo (ou 6..10 no monitor externo) |
+| `SUPER + O` / `SUPER + \`` | Alternar scratchpad (`special` workspace) |
+| `SUPER + Tab` / `SUPER + SHIFT + Tab` | Overview de workspaces (requer plugin opcional `Hyprspace`) |
+| `SUPER + Scroll` / `SUPER + U` / `SUPER + I` | Próximo/anterior workspace no monitor atual |
 
 ---
 
-## 2. Guia Passo a Passo de Instalação e Formatação (Ventoy)
+## 5. Uso no CachyOS (Autor)
 
-### 2.1 Preparar o Pendrive com Ventoy
-
-1. Baixe o instalador do Ventoy em <https://www.ventoy.net>.
-2. Instale no pendrive (**atenção: formata a unidade**):
-   ```bash
-   # Exemplo no Linux (confira a unidade correta com lsblk antes de rodar):
-   sudo sh Ventoy2Disk.sh -i /dev/sdX
-   ```
-3. Baixe a ISO mais recente do **CachyOS Desktop Edition** em <https://cachyos.org/download/>.
-4. Copie a imagem `.iso` diretamente para a partição de dados criada pelo Ventoy.
-
-### 2.2 Boot UEFI
-
-1. Reinicie e entre na BIOS/UEFI (`F2`, `F12`, `Del` ou `Esc`).
-2. Desative o **Secure Boot**.
-3. Selecione o pendrive no menu de boot UEFI e inicie a ISO do CachyOS em modo normal.
-
-### 2.3 Opções no Instalador Gráfico (Calamares)
-
-| Configuração | Opção Recomendada | Justificativa |
-|---|---|---|
-| **Ambiente de Desktop** | **Hyprland** | Instala automaticamente drivers gráficos (Intel/AMD/NVIDIA), renderizadores Wayland e portais XDG configurados |
-| **Particionamento** | **Erase disk (Apagar disco) com Btrfs** | Cria estrutura padrão de subvolumes (`@` para raiz e `@home` para dados do usuário) |
-| **Snapshots** | **Snapper Ativado** | Snapshots automáticos a cada atualização de pacotes integrados ao bootloader |
-| **Bootloader** | **systemd-boot** (ou GRUB) | Rápido, moderno e confiável no CachyOS |
-| **Kernel** | **`linux-cachyos`** | Kernel padrão com patches de baixa latência e escalonador otimizado |
-
-Complete os dados de usuário, confirme e deixe a instalação terminar. Ao final, remova o pendrive e reinicie.
-
----
-
-## 3. Procedimento do Primeiro Boot
-
-1. **Conectar à rede e verificar conectividade:**
-   ```bash
-   nmcli device wifi list
-   nmcli device wifi connect "NOME_DO_WIFI" password "SUA_SENHA"
-   ping -c 3 archlinux.org
-   ```
-2. **Clonar os dotfiles:**
-   ```bash
-   sudo pacman -S --needed git
-   mkdir -p ~/github && cd ~/github
-   git clone https://github.com/gbntr/dotfiles.git
-   cd dotfiles
-   ```
-3. **Executar o bootstrap automatizado:**
-   ```bash
-   ./install.sh
-   ```
-   O instalador executa sequencialmente:
-   - Validação da base CachyOS/Arch.
-   - Otimização da lista de mirrors com `cachyos-rate-mirrors`.
-   - Instalação de pacotes essenciais (Hyprland, Quickshell, Qt6, fontes, utilitários).
-   - Clone e bootstrap do repositório do **MacShell** e **MacLock**.
-   - Cópia espelho das configurações para `~/.config/` e `.zshrc`.
-   - Instalação do Oh My Zsh e plugins essenciais.
-   - Restauração automática do perfil do navegador Zen.
-   - Configuração do Zsh como shell padrão.
-4. Faça logout e entre novamente na sessão **Hyprland**.
-
----
-
-## 4. Guia de Operação e Sincronização
-
-A sincronização é simples, direta e transparente, sem intermediários:
-
-| Comando | Origem -> Destino | Ação |
-|---|---|---|
-| `./push_to_dots.sh` | **Sistema -> Repositório** | Coleta `~/.config/{hypr,nvim,zsh}` e `~/.zshrc` para o repo e exibe o resumo com `git status --short` |
-| `./apply_to_system.sh` | **Repositório -> Sistema** | Aplica todas as configurações do repo no sistema local (`~/.config` e `~/.zshrc`) |
-
-Após rodar `./apply_to_system.sh`, recarregue a sessão Hyprland instantaneamente:
-```bash
-hyprctl reload
-```
-
-### Ciclo Diário de Alterações
+### Instalação limpa (CachyOS / Arch)
 
 ```bash
-cd ~/github/dotfiles
-./push_to_dots.sh       # traz o estado atual do sistema para o repositório
-git diff                # revise todas as alterações
-git add -A
-git commit -m "chore(hypr): ajuste nas bordas e atalhos"
-git push
+sudo pacman -S --needed git
+mkdir -p ~/github && cd ~/github
+git clone https://github.com/gbntr/dotfiles.git
+cd dotfiles
+./install.sh
 ```
 
-### Backup e Restauração do Zen Browser
+O `install.sh` valida se a distro é Arch/CachyOS, otimiza mirrors, instala pacotes base (`hyprland`, `noctalia`, `kitty`, `btop`, `neovim`, `zsh`, fontes e portais), copia as configurações e configura Oh My Zsh.
 
-- **Fazer novo backup:**
-  ```bash
-  tools/zen/backup_zen.sh
-  ```
-  Gera o arquivo `tools/zen/zen_profile_backup.tar.gz` contendo abas, histórico, favoritos, extensões e customizações de interface. Exclui caches pesados e arquivos de credenciais (`cookies.sqlite`, `logins.db`, `key4.db`).
-- **Restaurar manualmente:**
-  ```bash
-  tools/zen/restore_zen.sh
-  ```
-  Detecta se o Zen está instalado nativamente ou via Flatpak e restaura preservando cópia do perfil anterior.
+### Sincronização no dia a dia
 
----
+| Comando | Direção | Ação |
+|---|---|---|
+| `./push_to_dots.sh` | Sistema -> Repo | Coleta as configs ativas (sem binários `.so`, backups ou arquivos locais do Noctalia) e mostra `git status --short`. Revise o diff para garantir que nenhum caminho local vazou antes de commitar. |
+| `./apply_to_system.sh` | Repo -> Sistema | Copia `.config/` e `.zshrc` do repositório para `~/` e aplica permissões nos scripts. Em seguida, rode `hyprctl reload`. |
 
-## 5. Checklist Pós-Instalação
+### Plugins opcionais (HyprGlass e Hyprspace)
 
-- [ ] **Chaves SSH:** Gere novas chaves para o sistema novo:
-  ```bash
-  ssh-keygen -t ed25519 -C "seu_email@dominio.com"
-  cat ~/.ssh/id_ed25519.pub
-  ```
-  Adicione a chave pública na sua conta do GitHub.
-- [ ] **Chaves GPG:** Configure ou importe suas chaves GPG, caso use assinatura de commits (`gpg --list-secret-keys`).
-- [ ] **Monitores:** Execute `hyprctl monitors` para listar seus monitores e taxas de atualização. Se desejar fixar resoluções ou posições, configure em `~/.config/hypr/hyprland.lua`.
-- [ ] **Auditoria de Repositórios:** Consulte [`AUDIT_GIT.md`](AUDIT_GIT.md) para verificar projetos em `~/github` que necessitam de commit ou sincronização (atenção ao `monitor-layout` que estava sem upstream remoto configurado).
-- [ ] **Personalização do MacShell:** Pressione `SUPER + D`, acesse as configurações do MacShell ou rode:
-  ```bash
-  qs -c MacShell ipc call settings open
-  ```
-  Ajuste o comportamento do Dock, posição dos widgets e estilo de transparência conforme sua preferência.
+Os plugins nativos do Hyprland são compilados localmente em `~/.config/hypr/plugins/` (não versionados no Git por serem binários grandes vinculados à ABI da versão instalada do Hyprland). No CachyOS:
+
+```bash
+~/.config/hypr/scripts/rebuild-hypr-plugins.sh --reload
+# Opcional: instalar hook no pacman para recompilar automaticamente após updates do Hyprland
+~/.config/hypr/scripts/install-pacman-hook.sh
+```
+
+Se os plugins não estiverem presentes ou os headers do Hyprland não existirem, o `hyprland.lua` ignora o carregamento silenciosamente e usa o blur nativo sem erros.

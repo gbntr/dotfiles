@@ -1,0 +1,38 @@
+@import url("noctalia.css");
+
+/* Nautilus: transparência apenas no fundo, mantendo textos e ícones 100% opacos */
+window.nautilus-window,
+.nautilus-window {
+    --window-bg-color: alpha(@window_bg_color, 0.72);
+    --view-bg-color: transparent;
+    --headerbar-bg-color: transparent;
+    --headerbar-backdrop-color: transparent;
+    --sidebar-bg-color: alpha(@sidebar_bg_color, 0.78);
+    --sidebar-backdrop-color: alpha(@sidebar_bg_color, 0.74);
+    --secondary-sidebar-bg-color: alpha(@sidebar_bg_color, 0.75);
+    background-color: alpha(@window_bg_color, 0.72);
+    background-image: none;
+}
+
+.nautilus-window .sidebar-pane {
+    background-color: alpha(@sidebar_bg_color, 0.78);
+    background-image: none;
+}
+
+.nautilus-window .content-pane,
+.nautilus-window toolbarview,
+.nautilus-window headerbar,
+.nautilus-window .top-bar,
+.nautilus-window tabbar,
+.nautilus-window tabbar .box,
+.nautilus-window tabview,
+.nautilus-window scrolledwindow,
+.nautilus-window .view,
+.nautilus-window listview,
+.nautilus-window gridview,
+.nautilus-window columnview,
+.nautilus-window placessidebar,
+.nautilus-window .navigation-sidebar {
+    background-color: transparent;
+    background-image: none;
+}
